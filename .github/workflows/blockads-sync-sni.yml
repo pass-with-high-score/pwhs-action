@@ -22,7 +22,14 @@ jobs:
       - name: Trigger SNI preset sync
         run: |
           set -euo pipefail
-          RESPONSE=$(curl -fsS -X POST "https://complier.pwhs.app/api/filters/sync-sni" \
+          HTTP_CODE=$(curl -sS -o response.json -w "%{http_code}" \
+            -X POST "https://blockads-filtering.nguyenquangminh623.workers.dev/api/filters/sync-sni" \
             -H "Authorization: Bearer ${{ secrets.BLOCKADS_ADMIN_TOKEN }}" \
+            -H "User-Agent: BlockAds-SNI-Sync/1.0" \
             --max-time 60)
-          echo "$RESPONSE"
+          cat response.json
+          echo ""
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Sync failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
