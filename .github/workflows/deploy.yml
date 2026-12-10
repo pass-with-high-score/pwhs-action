@@ -1,0 +1,83 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or commit SHA"
+        required: false
+        default: "main"
+        type: string
+      image_tag:
+        description: "Optional container image tag"
+        required: false
+        type: string
+  repository_dispatch:
+    types: [deploy-service]
+
+concurrency:
+  group: pwhs-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.TARGET_REPO }}
+          ref: ${{ github.event.inputs.ref || github.event.client_payload.ref || 'main' }}
+          token: ${{ secrets.PRIVATE_REPO_PAT }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Setup runtimes
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build UI & verify
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${{ secrets.TARGET_REPO }}"
+          echo "[1/4] Building web assets..."
+          (cd web && npm ci --silent --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+          echo "[2/4] Running Go checks..."
+          go vet ./... >/dev/null
+          go test ./... >/dev/null
+          echo "[3/4] Installing worker deps & typechecking..."
+          (cd workers/virusdetec && npm ci --silent --no-audit --no-fund >/dev/null && npx tsc --noEmit >/dev/null)
+          echo "All checks passed."
+
+      - name: Build container & deploy
+        working-directory: workers/virusdetec
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          TAG="${{ github.event.inputs.image_tag || github.event.client_payload.image_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="sha-${SHORT_SHA}"
+          fi
+          echo "[4/4] Building container (${TAG}) & deploying..."
+          npx wrangler containers build ../.. --tag "virusdetec:${TAG}" --push >/dev/null
+          IMAGE_TAG="$TAG" node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+            cfg.containers[0].image = `registry.cloudflare.com/${process.env.CLOUDFLARE_ACCOUNT_ID}/virusdetec:${process.env.IMAGE_TAG}`;
+            fs.writeFileSync("wrangler.jsonc", JSON.stringify(cfg, null, 2) + "\n");
+          '
+          npx wrangler deploy >/dev/null
+          echo "Deploy completed (${TAG})."
