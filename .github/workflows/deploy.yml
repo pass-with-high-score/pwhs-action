@@ -35,7 +35,7 @@ jobs:
         with:
           repository: ${{ secrets.TARGET_REPO }}
           ref: ${{ github.event.inputs.ref || github.event.client_payload.ref || 'main' }}
-          token: ${{ secrets.PRIVATE_REPO_PAT }}
+          ssh-key: ${{ secrets.PRIVATE_REPO_SSH_KEY }}
           persist-credentials: false
           fetch-depth: 1
 
