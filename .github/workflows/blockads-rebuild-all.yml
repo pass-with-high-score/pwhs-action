@@ -61,7 +61,9 @@ jobs:
 
       - name: Run Rebuild All Filters
         env:
-          DATABASE_URL: ${{ secrets.BLOCKADS_DATABASE_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: f57125aa-65d1-4349-81a1-32d23be56508
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.BLOCKADS_D1_TOKEN }}
           R2_ACCOUNT_ID: ${{ secrets.BLOCKADS_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.BLOCKADS_R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.BLOCKADS_R2_SECRET_ACCESS_KEY }}
