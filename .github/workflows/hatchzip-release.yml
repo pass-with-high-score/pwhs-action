@@ -43,7 +43,7 @@ jobs:
   release:
     name: Build & Publish HatchZip Release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Resolve release parameters
         id: params
@@ -165,7 +165,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "[2/3] Building signed release APK & AAB..."
-          if ! ./gradlew assembleRelease bundleRelease --quiet >/tmp/gradle-build.log 2>&1; then
+          # A bundle task in the same invocation turns off the per-ABI APK splits.
+          if ! { ./gradlew assembleRelease --quiet && ./gradlew bundleRelease --quiet; } >/tmp/gradle-build.log 2>&1; then
             echo "Gradle release build failed (last 80 lines):"
             tail -n 80 /tmp/gradle-build.log
             exit 1
