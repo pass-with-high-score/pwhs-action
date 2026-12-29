@@ -14,11 +14,12 @@ on:
         default: ''
         type: string
       play_track:
-        description: 'Google Play track to upload via Fastlane'
+        description: 'Fastlane lane to run (release_all = internal + closed testing + production)'
         required: false
-        default: 'testing'
+        default: 'release_all'
         type: choice
         options:
+          - release_all
           - testing
           - internal
           - alpha
@@ -69,7 +70,7 @@ jobs:
           if [ -z "$TAG" ] && [[ "$REF" == v* ]]; then
             TAG="$REF"
           fi
-          PLAY_TRACK="${INPUT_TRACK:-${PAYLOAD_TRACK:-testing}}"
+          PLAY_TRACK="${INPUT_TRACK:-${PAYLOAD_TRACK:-release_all}}"
           PUBLISH="${INPUT_PUBLISH:-${PAYLOAD_PUBLISH:-true}}"
           HAS_PLAY_KEY="false"
           if [ -n "${PLAY_KEY:-}" ]; then
