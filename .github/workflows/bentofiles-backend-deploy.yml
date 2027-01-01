@@ -1,0 +1,69 @@
+name: Deploy BentoFiles Backend (Worker + Container)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or commit SHA of bentofiles-backend"
+        required: false
+        default: "main"
+        type: string
+  repository_dispatch:
+    types: [deploy-bentofiles-backend]
+
+concurrency:
+  group: pwhs-bentofiles-backend-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test, Build Container & Deploy hatchfiles-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout bentofiles-backend
+        uses: actions/checkout@v4
+        with:
+          repository: pass-with-high-score/bentofiles-backend
+          ref: ${{ github.event.inputs.ref || github.event.client_payload.ref || 'main' }}
+          ssh-key: ${{ secrets.BENTOFILES_BACKEND_SSH_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test Go conversion server
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Worker deps, typecheck & test
+        working-directory: worker
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+
+      - name: Deploy Cloudflare Worker & ConversionContainer
+        run: |
+          set -euo pipefail
+          npx --prefix worker wrangler deploy --config wrangler.jsonc
+
+      - name: Verify live health endpoint
+        run: |
+          curl -fsS --retry 3 --retry-delay 5 https://bentofiles-api.pwhs.app/healthz
+          echo ""
