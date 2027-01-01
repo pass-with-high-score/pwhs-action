@@ -106,7 +106,7 @@ jobs:
       - name: Setup Rust Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
       - name: Install cargo-ndk
         uses: taiki-e/install-action@v2
@@ -127,8 +127,8 @@ jobs:
       - name: Build Rust JNI libraries (.so)
         run: |
           set -euo pipefail
-          echo "[1/3] Building Rust JNI libraries (arm64-v8a, x86_64)..."
-          if ! bash android/scripts/build-rust.sh arm64-v8a x86_64 >/tmp/rust-build.log 2>&1; then
+          echo "[1/3] Building Rust JNI libraries (arm64-v8a, armeabi-v7a, x86_64)..."
+          if ! bash android/scripts/build-rust.sh arm64-v8a armeabi-v7a x86_64 >/tmp/rust-build.log 2>&1; then
             echo "Rust build failed (last 60 lines):"
             tail -n 60 /tmp/rust-build.log
             exit 1
@@ -186,6 +186,7 @@ jobs:
           echo "[3/3] Publishing GitHub Release (${RELEASE_TAG})..."
           FILES=(
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+            android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
             android/app/build/outputs/apk/release/app-x86_64-release.apk
             android/app/build/outputs/apk/release/app-universal-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
